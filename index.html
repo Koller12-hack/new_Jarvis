@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jarvis AI Interface</title>
+    <style>
+        body {
+            background-color: #0a0f1d;
+            color: #00f3ff;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .jarvis-core {
+            width: 150px;
+            height: 150px;
+            border: 5px double #00f3ff;
+            border-radius: 50%;
+            box-shadow: 0 0 20px #00f3ff, inset 0 0 20px #00f3ff;
+            animation: pulse 2s infinite linear;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 20px #00f3ff; }
+            50% { transform: scale(1.05); box-shadow: 0 0 40px #00f3ff; }
+            100% { transform: scale(1); box-shadow: 0 0 20px #00f3ff; }
+        }
+        #status { margin-top: 20px; font-size: 1.2rem; text-shadow: 0 0 10px #00f3ff; }
+        #output { margin-top: 10px; color: #ffffff; max-width: 80%; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="jarvis-core" id="start-btn"><span>JARVIS</span></div>
+    <div id="status">Klicke, um mit der KI zu sprechen...</div>
+    <div id="output"></div>
+
+    <script>
+        const startBtn = document.getElementById('start-btn');
+        const statusText = document.getElementById('status');
+        const outputText = document.getElementById('output');
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            statusText.innerText = "Browser wird nicht unterstützt. Bitte nutze Chrome.";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'de-DE';
+
+            startBtn.addEventListener('click', () => {
+                recognition.start();
+                statusText.innerText = "Jarvis hört zu...";
+            });
+
+            recognition.onresult = async (event) => {
+                const frage = event.results[0][0].transcript;
+                outputText.innerText = `Du: "${frage}"`;
+                statusText.innerText = "Jarvis denkt nach...";
+
+                // Sende die Frage an unsere Server-Funktion
+                try {
+                    const response = await fetch('/api/ask-jarvis', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ prompt: frage })
+                    });
+                    const data = await response.json();
+                    antworten(data.answer);
+                } catch (error) {
+                    antworten("Verbindung zum KI-Kern verloren.");
+                }
+            };
+        }
+
+        function antworten(text) {
+            outputText.innerText += `\nJarvis: "${text}"`;
+            statusText.innerText = "Jarvis spricht...";
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'de-DE';
+            window.speechSynthesis.speak(utterance);
+            utterance.onend = () => { statusText.innerText = "Bereit."; };
+        }
+    </script>
+</body>
+</html>
